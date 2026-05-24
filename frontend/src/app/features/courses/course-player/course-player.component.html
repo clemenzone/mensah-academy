@@ -1,0 +1,317 @@
+<div class="course-player">
+  <!-- Tab Navigation -->
+  <div class="tab-nav">
+    <button class="tab-btn" [class.active]="activeTab === 'lessons'" (click)="onTabChange('lessons')">Lessons</button>
+    <button class="tab-btn" [class.active]="activeTab === 'quizzes'" (click)="onTabChange('quizzes')">Quizzes</button>
+    <button class="tab-btn" [class.active]="activeTab === 'assignments'" (click)="onTabChange('assignments')">Assignments</button>
+  </div>
+
+  <!-- LESSONS TAB -->
+  <div *ngIf="activeTab === 'lessons'">
+    <!-- Lesson List -->
+    <div *ngIf="!activeLesson">
+      <h2>Video Lessons</h2>
+      <div *ngIf="loadingLessons" class="loading">Loading lessons...</div>
+      <div *ngIf="!loadingLessons && lessons.length === 0" class="empty-state">
+        <p>No lessons available for this course yet.</p>
+      </div>
+      <div *ngFor="let lesson of lessons; let i = index" class="lesson-card" (click)="selectLesson(lesson)">
+        <div class="lesson-number">{{ i + 1 }}</div>
+        <div class="lesson-info">
+          <h3>{{ lesson.title }}</h3>
+          <p class="lesson-description" *ngIf="lesson.description">{{ lesson.description }}</p>
+          <span class="lesson-duration" *ngIf="lesson.durationSeconds">
+            {{ lesson.durationSeconds | number:'1.0-0' }}s
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Active Lesson with Video Player -->
+    <div *ngIf="activeLesson" class="lesson-player">
+      <button class="btn btn-back" (click)="backToLessonList()">← Back to Lessons</button>
+      <h2>{{ activeLesson.title }}</h2>
+      <p *ngIf="activeLesson.description" class="lesson-desc">{{ activeLesson.description }}</p>
+
+      <div class="video-container" *ngIf="activeLesson.videoUrl">
+        <video
+          #videoPlayer
+          [src]="activeLesson.videoUrl"
+          controls
+          (timeupdate)="onVideoTimeUpdate($event)"
+          (pause)="onVideoPause()"
+          (ended)="onVideoEnded()"
+          class="video-element">
+          Your browser does not support the video tag.
+        </video>
+      </div>
+      <div class="no-video" *ngIf="!activeLesson.videoUrl">
+        <p>Video not available for this lesson.</p>
+      </div>
+
+      <div class="watch-progress" *ngIf="activeLesson.videoUrl">
+        <span class="watch-label">Watch progress:</span>
+        <app-progress-bar [value]="videoWatchPercentage" [height]="8" [showLabel]="true"></app-progress-bar>
+      </div>
+    </div>
+  </div>
+
+  <!-- QUIZZES TAB -->
+  <div *ngIf="activeTab === 'quizzes'">
+    <!-- Quiz Selection -->
+    <div *ngIf="!activeQuiz && !attemptResult" class="quiz-selection">
+      <h2>Course Quizzes</h2>
+      <div *ngIf="quizzes.length === 0" class="empty-state">
+        <p>No quizzes available for this course.</p>
+      </div>
+      <div *ngFor="let quiz of quizzes" class="quiz-card" (click)="startQuiz(quiz)">
+        <h3>{{ quiz.title }}</h3>
+        <div class="quiz-meta">
+          <span *ngIf="quiz.timeLimitMinutes">⏱ {{ quiz.timeLimitMinutes }} min</span>
+          <span>Passing: {{ quiz.passingScore }}%</span>
+          <span *ngIf="quiz.allowRetakes">🔄 Retakes allowed</span>
+        </div>
+        <button class="btn btn-primary">Take Quiz</button>
+      </div>
+    </div>
+
+    <!-- Active Quiz Taking -->
+    <div *ngIf="activeQuiz && !attemptResult" class="quiz-taking">
+      <div class="quiz-header">
+        <h2>{{ activeQuiz.title }}</h2>
+        <div *ngIf="timerEnabled" class="timer" [class.warning]="timeRemaining <= 60">
+          ⏱ {{ formatTime(timeRemaining) }}
+        </div>
+      </div>
+
+      <div class="progress-indicator">
+        Question {{ currentQuestionIndex + 1 }} of {{ activeQuiz.questions.length }}
+        <div class="progress-bar">
+          <div class="progress-fill"
+               [style.width.%]="((currentQuestionIndex + 1) / activeQuiz.questions.length) * 100">
+          </div>
+        </div>
+      </div>
+
+      <!-- Current Question -->
+      <div class="question-container">
+        <div class="question-header">
+          <span class="question-badge">{{ currentQuestion.type | questionTypeLabel }}</span>
+          <span class="question-points">{{ currentQuestion.points }} point{{ currentQuestion.points > 1 ? 's' : '' }}</span>
+        </div>
+        <p class="question-text">{{ currentQuestion.questionText }}</p>
+
+        <!-- Multiple Choice / True-False Options -->
+        <div *ngIf="currentQuestion.type !== 'SHORT_ANSWER'" class="options">
+          <label *ngFor="let option of currentQuestion.answerOptions"
+                 class="option-label"
+                 [class.selected]="answers[currentQuestion.id]?.selectedOptionId === option.id">
+            <input type="radio"
+                   [name]="'question_' + currentQuestion.id"
+                   [value]="option.id"
+                   (change)="selectOption(currentQuestion.id, option.id)" />
+            <span class="option-text">{{ option.optionText }}</span>
+          </label>
+        </div>
+
+        <!-- Short Answer -->
+        <div *ngIf="currentQuestion.type === 'SHORT_ANSWER'" class="short-answer">
+          <textarea
+            [(ngModel)]="shortAnswerTexts[currentQuestion.id]"
+            rows="4"
+            placeholder="Type your answer here..."
+            (ngModelChange)="updateShortAnswer(currentQuestion.id, $event)">
+          </textarea>
+        </div>
+      </div>
+
+      <!-- Navigation -->
+      <div class="quiz-navigation">
+        <button class="btn btn-secondary" (click)="previousQuestion()" [disabled]="currentQuestionIndex === 0">
+          ← Previous
+        </button>
+        <button *ngIf="currentQuestionIndex < activeQuiz.questions.length - 1"
+                class="btn btn-primary" (click)="nextQuestion()">
+          Next →
+        </button>
+        <button *ngIf="currentQuestionIndex === activeQuiz.questions.length - 1"
+                class="btn btn-submit" (click)="submitQuiz()" [disabled]="submitting">
+          {{ submitting ? 'Submitting...' : 'Submit Quiz' }}
+        </button>
+      </div>
+
+      <!-- Question Navigator -->
+      <div class="question-navigator">
+        <span *ngFor="let q of activeQuiz.questions; let i = index"
+              class="nav-dot"
+              [class.current]="i === currentQuestionIndex"
+              [class.answered]="isQuestionAnswered(q.id)"
+              (click)="goToQuestion(i)">
+          {{ i + 1 }}
+        </span>
+      </div>
+    </div>
+
+    <!-- Quiz Result -->
+    <div *ngIf="attemptResult" class="quiz-result">
+      <div class="result-header" [class.passed]="attemptResult.passed" [class.failed]="!attemptResult.passed">
+        <h2>{{ attemptResult.passed ? '🎉 Congratulations!' : '😔 Not Quite' }}</h2>
+        <p class="result-status">{{ attemptResult.passed ? 'You passed!' : 'You did not pass.' }}</p>
+      </div>
+
+      <div class="score-display">
+        <div class="score-circle" [class.passed]="attemptResult.passed" [class.failed]="!attemptResult.passed">
+          <span class="score-value">{{ attemptResult.totalScore }}</span>
+          <span class="score-label">Score</span>
+        </div>
+        <div class="score-details">
+          <p>Passing Score: {{ attemptResult.passingScore }}%</p>
+          <p>Status: {{ attemptResult.status === 'PENDING_REVIEW' ? 'Pending Review (short answers)' : 'Completed' }}</p>
+        </div>
+      </div>
+
+      <!-- Per-question results -->
+      <div class="answer-results">
+        <h3>Question Results</h3>
+        <div *ngFor="let answer of attemptResult.answers; let i = index" class="answer-result-card"
+             [class.correct]="answer.correct" [class.incorrect]="!answer.correct && answer.status !== 'PENDING_REVIEW'"
+             [class.pending]="answer.status === 'PENDING_REVIEW'">
+          <div class="answer-result-header">
+            <span class="question-num">Q{{ i + 1 }}</span>
+            <span class="result-icon" *ngIf="answer.correct">✓</span>
+            <span class="result-icon" *ngIf="!answer.correct && answer.status !== 'PENDING_REVIEW'">✗</span>
+            <span class="result-icon" *ngIf="answer.status === 'PENDING_REVIEW'">⏳</span>
+            <span class="points-awarded">{{ answer.pointsAwarded }} pts</span>
+          </div>
+          <p class="answer-question-text">{{ answer.questionText }}</p>
+          <p *ngIf="answer.status === 'PENDING_REVIEW'" class="pending-note">
+            This short answer is pending teacher review.
+          </p>
+        </div>
+      </div>
+
+      <div class="result-actions">
+        <button class="btn btn-primary" (click)="backToQuizList()">Back to Quizzes</button>
+      </div>
+    </div>
+
+    <!-- Error Message -->
+    <div *ngIf="errorMessage" class="alert alert-error">{{ errorMessage }}</div>
+  </div>
+
+  <!-- ASSIGNMENTS TAB -->
+  <div *ngIf="activeTab === 'assignments'">
+    <!-- Assignment List -->
+    <div *ngIf="!selectedAssignment">
+      <h2>Assignments</h2>
+      <div *ngIf="loadingAssignments" class="loading">Loading assignments...</div>
+      <div *ngIf="!loadingAssignments && assignments.length === 0" class="empty-state">
+        <p>No assignments available for this course.</p>
+      </div>
+      <div *ngFor="let assignment of assignments" class="assignment-card" (click)="selectAssignment(assignment)">
+        <h3>{{ assignment.title }}</h3>
+        <div class="assignment-meta">
+          <span>📅 Due: {{ assignment.dueDate | date:'medium' }}</span>
+          <span>📊 Max Score: {{ assignment.maxScore }}</span>
+          <span *ngIf="assignment.fileUploadRequired">📎 File required</span>
+          <span *ngIf="isPastDue(assignment)" class="past-due-badge">Past Due</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Assignment Detail & Submission -->
+    <div *ngIf="selectedAssignment">
+      <button class="btn btn-back" (click)="backToAssignmentList()">← Back to Assignments</button>
+
+      <div class="assignment-detail">
+        <h2>{{ selectedAssignment.title }}</h2>
+        <div class="assignment-meta">
+          <span>📅 Due: {{ selectedAssignment.dueDate | date:'medium' }}</span>
+          <span>📊 Max Score: {{ selectedAssignment.maxScore }}</span>
+          <span *ngIf="selectedAssignment.fileUploadRequired">📎 File upload required</span>
+          <span *ngIf="isPastDue(selectedAssignment)" class="past-due-badge">Past Due</span>
+        </div>
+
+        <div class="assignment-instructions">
+          <h4>Instructions</h4>
+          <p>{{ selectedAssignment.instructions }}</p>
+        </div>
+      </div>
+
+      <!-- Already submitted - show status and feedback -->
+      <div *ngIf="mySubmission" class="submission-status">
+        <h4>Your Submission</h4>
+        <div class="submission-card">
+          <p><strong>Submitted:</strong> {{ mySubmission.submittedAt | date:'medium' }}</p>
+          <p><strong>Status:</strong>
+            <span class="status-badge" [class.graded]="mySubmission.status === 'GRADED'" [class.pending]="mySubmission.status === 'PENDING_REVIEW'">
+              {{ mySubmission.status === 'GRADED' ? 'Graded' : 'Pending Review' }}
+            </span>
+          </p>
+          <div *ngIf="mySubmission.responseText" class="response-section">
+            <p><strong>Your Response:</strong></p>
+            <p class="response-text">{{ mySubmission.responseText }}</p>
+          </div>
+          <div *ngIf="mySubmission.fileUrl">
+            <p><strong>File:</strong> <a [href]="mySubmission.fileUrl" target="_blank" rel="noopener">View uploaded file</a></p>
+          </div>
+
+          <!-- Grading Feedback -->
+          <div *ngIf="mySubmission.status === 'GRADED'" class="grading-feedback">
+            <h5>Grade &amp; Feedback</h5>
+            <p class="score">
+              <strong>Score:</strong> {{ mySubmission.score }} / {{ selectedAssignment.maxScore }}
+            </p>
+            <p *ngIf="mySubmission.feedback" class="feedback-text">
+              <strong>Feedback:</strong> {{ mySubmission.feedback }}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Submission Form -->
+      <div *ngIf="!mySubmission && !isPastDue(selectedAssignment)" class="submission-form">
+        <h4>Submit Your Work</h4>
+        <form (ngSubmit)="submitAssignment()">
+          <div class="form-group">
+            <label for="responseText">Your Response</label>
+            <textarea
+              id="responseText"
+              [(ngModel)]="submissionData.responseText"
+              name="responseText"
+              rows="6"
+              placeholder="Type your response here..."
+              required
+            ></textarea>
+          </div>
+
+          <div *ngIf="selectedAssignment.fileUploadRequired" class="form-group">
+            <label for="fileUrl">File URL</label>
+            <input
+              id="fileUrl"
+              type="url"
+              [(ngModel)]="submissionData.fileUrl"
+              name="fileUrl"
+              placeholder="Paste a link to your uploaded file"
+            />
+            <small class="help-text">Upload your file to a cloud service and paste the link here.</small>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary" [disabled]="submittingAssignment">
+              {{ submittingAssignment ? 'Submitting...' : 'Submit Assignment' }}
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Past due message -->
+      <div *ngIf="!mySubmission && isPastDue(selectedAssignment)" class="past-due-message">
+        <p>⚠️ This assignment is past due. Submissions are no longer accepted.</p>
+      </div>
+
+      <!-- Assignment Error -->
+      <div *ngIf="assignmentError" class="alert alert-error">{{ assignmentError }}</div>
+    </div>
+  </div>
+</div>

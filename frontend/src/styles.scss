@@ -1,0 +1,25 @@
+/* Global styles for Mensah Academy */
+/* Theme: Navy Blue (#1b2a4a) + Light Beige (#f5f0e8) */
+
+:root {
+  --color-primary: #3f51b5;
+  --color-primary-dark: #303f9f;
+  --color-primary-light: #e8eaf6;
+  --color-navy: #1b2a4a;
+  --color-navy-light: #2c3e6b;
+  --color-navy-dark: #0f1a30;
+  --color-beige: #f5f0e8;
+  --color-beige-dark: #e8e0d4;
+  --color-beige-light: #faf8f4;
+  --color-accent: #c9a84c;
+  --color-text: #2d2d2d;
+  --color-text-light: #666;
+}
+
+html, body {
+  height: 100%;
+  margin: 0;
+  font-family: Roboto, "Helvetica Neue", sans-serif;
+  background-color: var(--color-beige-light);
+  color: var(--color-text);
+}

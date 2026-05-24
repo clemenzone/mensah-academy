@@ -1,0 +1,5 @@
+export enum Role {
+  STUDENT_PARENT = 'STUDENT_PARENT',
+  TEACHER = 'TEACHER',
+  ADMIN = 'ADMIN'
+}

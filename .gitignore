@@ -1,0 +1,22 @@
+# Dependencies
+frontend/node_modules/
+backend/target/
+
+# IDE
+.idea/
+*.iml
+
+# Angular
+frontend/.angular/
+frontend/dist/
+
+# Maven
+backend/.mvn/wrapper/maven-wrapper.jar
+
+# Environment
+.env
+*.env
+
+# OS
+.DS_Store
+Thumbs.db

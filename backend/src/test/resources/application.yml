@@ -1,0 +1,44 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: true
+
+  mail:
+    host: localhost
+    port: 3025
+    username: test
+    password: test
+
+app:
+  base-url: http://localhost:8080
+
+  mail:
+    from: test@mensahacademy.com
+
+  jwt:
+    secret: testSecretKeyForUnitTestingPurposesOnlyMensahAcademy2024
+    expiration-ms: 3600000
+
+  stripe:
+    secret-key: sk_test_placeholder
+    webhook-secret: whsec_test_placeholder
+    success-url: http://localhost:4200/payment/success
+    cancel-url: http://localhost:4200/payment/cancel
+
+  video-provider:
+    type: vimeo
+    api-key: test-api-key
+    api-secret: test-api-secret
+
+  cors:
+    allowed-origins: http://localhost:4200
+
+server:
+  port: 0
